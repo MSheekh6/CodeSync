@@ -27,28 +27,6 @@ function ScrollReveal({ children, className = '' }) {
   return <div ref={elementRef} className={`${className} reveal ${visible ? 'is-visible' : ''}`}>{children}</div>;
 }
 
-function CodeMockup() {
-  return (
-    <div className="mockup-wrap">
-      <div className="mockup-window">
-        <div className="mockup-titlebar">
-          <div className="window-dots"><i /><i /><i /></div>
-          <span>codesync / shared-room</span>
-          <div className="online-label"><b /> 2 online</div>
-        </div>
-        <div className="mockup-tabs"><span className="active">index.html</span><span>style.css</span><span>app.js</span></div>
-        <div className="mockup-editor">
-          <div className="line-numbers">1<br />2<br />3<br />4<br />5<br />6</div>
-          <pre><code><em>&lt;main</em> <strong>className</strong>=<mark>"hero"</mark><em>&gt;</em>{'\n'}  <em>&lt;h1&gt;</em><span>Build together.</span><em>&lt;/h1&gt;</em>{'\n'}  <em>&lt;p&gt;</em><span>Ideas move faster live.</span><em>&lt;/p&gt;</em>{'\n'}  <em>&lt;button&gt;</em><span>Start building</span><em>&lt;/button&gt;</em>{'\n'}<em>&lt;/main&gt;</em></code></pre>
-          <div className="remote-cursor cursor-one"><b>maya</b></div>
-          <div className="remote-cursor cursor-two"><b>dev</b></div>
-        </div>
-        <div className="mockup-preview"><span>LIVE PREVIEW</span><div><h3>Build together.</h3><p>Ideas move faster live.</p><button>Start building</button></div></div>
-      </div>
-    </div>
-  );
-}
-
 function LandingPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -87,7 +65,6 @@ function LandingPage() {
             )}
             <small className="hero-note">✦ No install. Share a link and code together.</small>
           </div>
-          <CodeMockup />
         </div>
       </section>
 
@@ -119,8 +96,6 @@ function LandingPage() {
           </div>
         </section>
       </ScrollReveal>
-
-      <section className="container cta-panel"><span className="eyebrow">Bring one small idea</span><h2>See what it becomes with someone else in the room.</h2><Link className="button button-primary" to={user ? '/dashboard' : '/signup'}>{user ? 'Go to dashboard' : 'Create your free account'} <span>→</span></Link></section>
     </div>
   );
 }

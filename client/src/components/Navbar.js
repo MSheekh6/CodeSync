@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import LogoMark from './LogoMark';
 
 function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -65,13 +64,8 @@ function Navbar() {
     <header className="site-nav">
       <div className="nav-inner">
         <Link className="brand" to="/" aria-label="CodeSync home">
-          <LogoMark />
           <span>CodeSync</span>
         </Link>
-        <nav className="desktop-nav" aria-label="Primary navigation">
-          <Link to="/#features">Features</Link>
-          <Link to="/#how-it-works">How it works</Link>
-        </nav>
         <div className="nav-actions desktop-nav">{accountLinks}</div>
         <button className="theme-toggle" type="button" onClick={toggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>
           {theme === 'dark' ? '☼' : '☾'}
@@ -90,8 +84,6 @@ function Navbar() {
       </div>
       {menuOpen && (
         <div className="mobile-menu" ref={menuRef}>
-          <Link to="/#features">Features</Link>
-          <Link to="/#how-it-works">How it works</Link>
           {user ? <Link to="/dashboard">Dashboard</Link> : <Link to="/login">Log in</Link>}
           {user ? <button className="button button-ghost" type="button" onClick={handleLogout}>Log out</button> : <Link className="button button-primary" to="/signup">Sign up</Link>}
           <button className="theme-toggle" type="button" onClick={toggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>{theme === 'dark' ? '☼' : '☾'}</button>
