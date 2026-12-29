@@ -12,12 +12,23 @@ const authRoutes = require('./routes/auth');
 
 const app = express();
 const server = http.createServer(app);
-const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:3000';
+const CLIENT_ORIGINS = (process.env.CLIENT_ORIGIN || 'http://localhost:3000')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+function isAllowedOriginValue(origin) {
+  return !origin || CLIENT_ORIGINS.includes(origin);
+}
+
+function setCorsOrigin(origin, callback) {
+  callback(null, isAllowedOriginValue(origin));
+}
 
 // Configure Socket.io with CORS
 const io = new Server(server, {
   cors: {
-    origin: CLIENT_ORIGIN,
+    origin: setCorsOrigin,
     methods: ['GET', 'POST'],
     credentials: true
   }
@@ -27,7 +38,7 @@ const PORT = process.env.PORT || 5000;
 const allowGuests = process.env.ALLOW_GUESTS !== 'false';
 
 // Middleware
-app.use(cors({ origin: CLIENT_ORIGIN, credentials: true }));
+app.use(cors({ origin: setCorsOrigin, credentials: true }));
 app.use(cookieParser());
 app.use(express.json());
 

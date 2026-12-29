@@ -91,10 +91,20 @@ button:hover {
   ];
 
   useEffect(() => {
-    const socket = io(SERVER_URL, { withCredentials: true });
+    const socket = io(SERVER_URL, {
+      withCredentials: true,
+      transports: ['websocket', 'polling'],
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 250,
+      reconnectionDelayMax: 2000
+    });
     socketRef.current = socket;
 
-    socket.on('connect', () => setConnectionError(''));
+    socket.on('connect', () => {
+      setConnectionError('');
+      socket.emit('join-room', { roomId });
+    });
     socket.on('connect_error', (error) => {
       if (error.message === 'unauthorized') {
         setConnectionError('Please log in to join this room.');
@@ -193,12 +203,14 @@ button:hover {
     }
 
     changeTimeoutRef.current = setTimeout(() => {
-      socketRef.current?.emit('code-change', {
-        roomId,
-        fileName,
-        code
-      });
-    }, 150);
+      if (socketRef.current?.connected) {
+        socketRef.current.emit('code-change', {
+          roomId,
+          fileName,
+          code
+        });
+      }
+    }, 25);
   };
 
   // Combine all code for preview
