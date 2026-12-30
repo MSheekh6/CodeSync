@@ -37,10 +37,24 @@ function validateSignup({ username, email, password }) {
   if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
     return 'Enter a valid email address.';
   }
-  if (typeof password !== 'string' || password.length < 8) {
-    return 'Password must be at least 8 characters.';
+  if (!isValidEmail(email)) {
+    return 'Enter a valid email address.';
+  }
+  if (!isValidPassword(password)) {
+    return 'Password must be at least 8 characters and include a number and a symbol.';
   }
   return null;
+}
+
+function isValidEmail(email) {
+  return typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+}
+
+function isValidPassword(password) {
+  return typeof password === 'string'
+    && password.length >= 8
+    && /\d/.test(password)
+    && /[^A-Za-z0-9\s]/.test(password);
 }
 
 router.post('/signup', authLimiter, async (request, response) => {
@@ -67,8 +81,11 @@ router.post('/signup', authLimiter, async (request, response) => {
 router.post('/login', authLimiter, async (request, response) => {
   try {
     const { email, password } = request.body || {};
-    if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
-      return response.status(400).json({ error: 'Email and password are required.' });
+    if (!isValidEmail(email)) {
+      return response.status(400).json({ error: 'Enter a valid email address.' });
+    }
+    if (!isValidPassword(password)) {
+      return response.status(400).json({ error: 'Password must be at least 8 characters and include a number and a symbol.' });
     }
 
     const user = await User.findOne({ email: email.trim().toLowerCase() });
