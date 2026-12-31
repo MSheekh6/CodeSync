@@ -47,6 +47,7 @@ function CodeEditor({ roomId, username }) {
   const [presence, setPresence] = useState([]);
   const [currentUserId, setCurrentUserId] = useState(null);
   const [connectionError, setConnectionError] = useState('');
+  const [roomReady, setRoomReady] = useState(false);
 
   // Separate state for each language
   const [html, setHtml] = useState(`<h1>Hello World!</h1>
@@ -103,7 +104,12 @@ button:hover {
 
     socket.on('connect', () => {
       setConnectionError('');
+      setRoomReady(false);
       socket.emit('join-room', { roomId });
+    });
+    socket.on('disconnect', () => {
+      setRoomReady(false);
+      setConnectionError('Connection interrupted. Reconnecting…');
     });
     socket.on('connect_error', (error) => {
       if (error.message === 'unauthorized') {
@@ -116,13 +122,23 @@ button:hover {
     socket.on('socket-error', ({ error }) => setConnectionError(error || 'Unable to join room.'));
 
     socket.on('room-joined', ({ files: roomFiles, currentUser }) => {
-      if (!roomFiles) return;
+      if (
+        !roomFiles
+        || typeof roomFiles.html !== 'string'
+        || typeof roomFiles.css !== 'string'
+        || typeof roomFiles.js !== 'string'
+      ) {
+        setConnectionError('Unable to load room code.');
+        return;
+      }
 
       setCurrentUserId(currentUser?.userId || null);
       applyingRemoteChangeRef.current = true;
-      if (typeof roomFiles.html === 'string') setHtml(roomFiles.html);
-      if (typeof roomFiles.css === 'string') setCss(roomFiles.css);
-      if (typeof roomFiles.js === 'string') setJs(roomFiles.js);
+      setHtml(roomFiles.html);
+      setCss(roomFiles.css);
+      setJs(roomFiles.js);
+      setConnectionError('');
+      setRoomReady(true);
       setTimeout(() => {
         applyingRemoteChangeRef.current = false;
       }, 0);
@@ -151,8 +167,6 @@ button:hover {
     });
 
     socket.on('presence-update', (users) => setPresence(Array.isArray(users) ? users : []));
-
-    socket.emit('join-room', { roomId });
 
     return () => {
       if (changeTimeoutRef.current) {
@@ -230,6 +244,10 @@ button:hover {
 
   return (
     <div className="editor-shell">
+    {!roomReady ? (
+      <div className="room-loading" role="status">{connectionError || 'Joining room…'}</div>
+    ) : (
+      <>
     {connectionError && <div className="socket-notice" role="status">{connectionError}</div>}
     <PresenceBar users={presence} currentUserId={currentUserId} />
     <div className="editor-layout">
@@ -305,6 +323,8 @@ button:hover {
         </div>
       </div>
     </div>
+      </>
+    )}
     </div>
   );
 }
