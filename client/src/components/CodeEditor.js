@@ -1,5 +1,10 @@
 import Editor from '@monaco-editor/react';
-import { useState } from 'react';
+import { io } from 'socket.io-client';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { SERVER_URL } from '../config';
+import { useTheme } from '../context/ThemeContext';
+import PresenceBar from './PresenceBar';
 
 // SVG Icons for file types
 const HtmlIcon = () => (
@@ -33,6 +38,17 @@ const PreviewIcon = () => (
 );
 
 function CodeEditor({ roomId, username }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { theme } = useTheme();
+  const socketRef = useRef(null);
+  const changeTimeoutRef = useRef(null);
+  const applyingRemoteChangeRef = useRef(false);
+  const [presence, setPresence] = useState([]);
+  const [currentUserId, setCurrentUserId] = useState(null);
+  const [connectionError, setConnectionError] = useState('');
+  const [roomReady, setRoomReady] = useState(false);
+
   // Separate state for each language
   const [html, setHtml] = useState(`<h1>Hello World!</h1>
 <p>Start editing to see the preview update.</p>
@@ -75,6 +91,93 @@ button:hover {
     { id: 'js', name: 'script.js', icon: <JsIcon /> },
   ];
 
+  useEffect(() => {
+    const socket = io(SERVER_URL, {
+      withCredentials: true,
+      transports: ['websocket', 'polling'],
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 250,
+      reconnectionDelayMax: 2000
+    });
+    socketRef.current = socket;
+
+    socket.on('connect', () => {
+      setConnectionError('');
+      setRoomReady(false);
+      socket.emit('join-room', { roomId });
+    });
+    socket.on('disconnect', () => {
+      setRoomReady(false);
+      setConnectionError('Connection interrupted. Reconnecting…');
+    });
+    socket.on('connect_error', (error) => {
+      if (error.message === 'unauthorized') {
+        setConnectionError('Please log in to join this room.');
+        navigate('/login', { state: { from: location } });
+        return;
+      }
+      setConnectionError('Connection interrupted. Reconnecting…');
+    });
+    socket.on('socket-error', ({ error }) => setConnectionError(error || 'Unable to join room.'));
+
+    socket.on('room-joined', ({ files: roomFiles, currentUser }) => {
+      if (
+        !roomFiles
+        || typeof roomFiles.html !== 'string'
+        || typeof roomFiles.css !== 'string'
+        || typeof roomFiles.js !== 'string'
+      ) {
+        setConnectionError('Unable to load room code.');
+        return;
+      }
+
+      setCurrentUserId(currentUser?.userId || null);
+      applyingRemoteChangeRef.current = true;
+      setHtml(roomFiles.html);
+      setCss(roomFiles.css);
+      setJs(roomFiles.js);
+      setConnectionError('');
+      setRoomReady(true);
+      setTimeout(() => {
+        applyingRemoteChangeRef.current = false;
+      }, 0);
+    });
+
+    socket.on('code-update', ({ fileName, code }) => {
+      if (typeof code !== 'string') return;
+
+      applyingRemoteChangeRef.current = true;
+      switch (fileName) {
+        case 'html':
+          setHtml(code);
+          break;
+        case 'css':
+          setCss(code);
+          break;
+        case 'js':
+          setJs(code);
+          break;
+        default:
+          break;
+      }
+      setTimeout(() => {
+        applyingRemoteChangeRef.current = false;
+      }, 0);
+    });
+
+    socket.on('presence-update', (users) => setPresence(Array.isArray(users) ? users : []));
+
+    return () => {
+      if (changeTimeoutRef.current) {
+        clearTimeout(changeTimeoutRef.current);
+      }
+      socket.emit('leave-room');
+      socket.disconnect();
+      socketRef.current = null;
+    };
+  }, [location, navigate, roomId, username]);
+
   // Get current code based on active tab
   const getCode = () => {
     switch (activeTab) {
@@ -97,12 +200,31 @@ button:hover {
 
   // Handle code changes
   const handleEditorChange = (value) => {
+    if (applyingRemoteChangeRef.current) return;
+
+    const fileName = activeTab;
+    const code = value || '';
+
     switch (activeTab) {
-      case 'html': setHtml(value); break;
-      case 'css': setCss(value); break;
-      case 'js': setJs(value); break;
+      case 'html': setHtml(code); break;
+      case 'css': setCss(code); break;
+      case 'js': setJs(code); break;
       default: break;
     }
+
+    if (changeTimeoutRef.current) {
+      clearTimeout(changeTimeoutRef.current);
+    }
+
+    changeTimeoutRef.current = setTimeout(() => {
+      if (socketRef.current?.connected) {
+        socketRef.current.emit('code-change', {
+          roomId,
+          fileName,
+          code
+        });
+      }
+    }, 25);
   };
 
   // Combine all code for preview
@@ -121,6 +243,13 @@ button:hover {
   };
 
   return (
+    <div className="editor-shell">
+    {!roomReady ? (
+      <div className="room-loading" role="status">{connectionError || 'Joining room…'}</div>
+    ) : (
+      <>
+    {connectionError && <div className="socket-notice" role="status">{connectionError}</div>}
+    <PresenceBar users={presence} currentUserId={currentUserId} />
     <div className="editor-layout">
       {/* Sidebar - File Explorer */}
       <div className="sidebar">
@@ -162,7 +291,7 @@ button:hover {
           <Editor
             height="100%"
             language={getLanguage()}
-            theme="vs-dark"
+            theme={theme === 'dark' ? 'vs-dark' : 'vs'}
             value={getCode()}
             onChange={handleEditorChange}
             options={{
@@ -172,7 +301,7 @@ button:hover {
               wordWrap: 'on',
               automaticLayout: true,
               tabSize: 2,
-              fontFamily: "'Fira Code', 'Consolas', monospace",
+              fontFamily: "Consolas, Monaco, monospace",
               padding: { top: 16, bottom: 16 },
             }}
           />
@@ -193,6 +322,9 @@ button:hover {
           />
         </div>
       </div>
+    </div>
+      </>
+    )}
     </div>
   );
 }
